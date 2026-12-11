@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Poppins:wght@400;500;600&display=swap" />
+<title>Un proyecto para ti</title>
+<style>
+/* ============ 1. BASE ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%; overflow:hidden; background:#0a2342; font-family:'Poppins',sans-serif; color:#e8f2ff}
+button{font-family:inherit; cursor:pointer; border:none; color:inherit}
+#mundo{position:fixed; inset:0; width:100%; height:100%; display:block}
+
+/* ============ 2. PANTALLA DE INICIO ============ */
+#inicio{
+  position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px;
+  padding:24px; text-align:center; transition:opacity 1.2s ease;
+  background:
+    linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/100px 100px,
+    linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/100px 100px,
+    linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px) 0 0/20px 20px,
+    linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px) 0 0/20px 20px,
+    radial-gradient(ellipse at 50% 40%,#12396a,#0a2342 75%);
+}
+#inicio.off{opacity:0; pointer-events:none}
+#inicio h1{font:400 clamp(1.5rem,6vw,2.1rem)/1.2 'Architects Daughter',cursive; color:#cfe6ff; letter-spacing:.04em}
+#empezar{
+  font:400 clamp(1.5rem,6vw,1.9rem) 'Architects Daughter',cursive; letter-spacing:.04em;
+  padding:18px 40px; border-radius:6px; background:transparent; color:#fff; border:2px dashed #cfe6ff;
+  animation:pulso 2.2s ease-in-out infinite;
+}
+#empezar:active{background:rgba(207,230,255,.15)}
+@keyframes pulso{50%{transform:scale(1.07); box-shadow:0 0 28px rgba(207,230,255,.35)}}
+
+/* ============ 3. BOTONES Y AVISOS ============ */
+#saltar{
+  position:fixed; z-index:15; top:calc(12px + env(safe-area-inset-top)); right:12px; padding:8px 16px; border-radius:999px;
+  font-size:.8rem; background:rgba(10,35,66,.7); border:1px solid rgba(207,230,255,.4); opacity:0; pointer-events:none; transition:opacity .6s;
+}
+#saltar.visible{opacity:.9; pointer-events:auto}
+#aviso{
+  position:fixed; z-index:15; left:50%; bottom:calc(36px + env(safe-area-inset-bottom)); translate:-50% 0; padding:10px 22px; border-radius:999px;
+  font:400 1.2rem 'Architects Daughter',cursive; background:rgba(10,35,66,.8); border:1px dashed #cfe6ff; opacity:0; transition:opacity .8s; pointer-events:none;
+}
+#aviso.visible{opacity:1}
+
+/* ============ 4. ANIMACIÓN DEL EDIFICIO ============
+   Todo arranca cuando el <svg> recibe la clase "construyendo". Los tiempos (delay) están en segundos desde ese momento. */
+.piso{opacity:0}
+.construyendo .piso{animation:colocar .9s cubic-bezier(.3,1.5,.5,1) both; animation-delay:calc(2.4s + var(--n) * .9s)}
+@keyframes colocar{from{opacity:0; transform:translateY(-70px)}to{opacity:1; transform:none}}
+
+.techo,.suelo-det{opacity:0}
+.construyendo .techo{animation:aparecer 1s ease 7.9s both}
+.construyendo .suelo-det{animation:aparecer 1.2s ease 1.8s both}
+@keyframes aparecer{to{opacity:1}}
+
+/* plano azul: las líneas se dibujan solas y luego se desvanecen */
+.plano{opacity:1}
+.plano path{fill:none; stroke:#cfe6ff; stroke-width:1.1; stroke-dasharray:1; stroke-dashoffset:1}
+.plano text{fill:#9fc2e8; font:400 10px 'Architects Daughter',cursive; opacity:0}
+.construyendo .plano path{animation:trazar 2.4s ease forwards; animation-delay:calc(var(--p,0) * .15s)}
+.construyendo .plano text{animation:aparecer 1s ease 1.6s forwards}
+.construyendo .plano{animation:borrar 1.8s ease 8.4s forwards}
+@keyframes trazar{to{stroke-dashoffset:0}}
+@keyframes borrar{to{opacity:0}}
+
+/* ventanas que se encienden a medida que llega cada piso */
+.luz{fill:#14395f; transition:fill .5s ease}
+.construyendo .luz.enc{animation:encender .9s ease both; animation-delay:calc(var(--t) * 1s)}
+@keyframes encender{to{fill:var(--c)}}
+/* al terminar la obra todas las ventanas se apagan; después se enciende una a la vez (clase "on") para mostrar su mensaje */
+.terminada .luz.enc,.terminada .luz{animation:none; fill:#0b2038}
+.ventana.on .luz{fill:var(--c)}
+.msg{fill:#4a2f10; font:400 7.6px 'Architects Daughter',cursive; text-anchor:middle; opacity:0; transition:opacity .5s ease; pointer-events:none}
+.ventana.on .msg{opacity:1}
+
+/* grúa: trabaja mientras se construye y se retira al terminar */
+.grua{transition:translate 1.8s ease, opacity 1.8s ease}
+.terminada .grua{translate:160px 0; opacity:0}
+
+/* puerta que se abre */
+.hoja-puerta{transform-box:fill-box; transform-origin:left center; transition:transform 1.4s cubic-bezier(.4,0,.2,1)}
+.interior{opacity:0; transition:opacity 1.4s ease}
+.puerta-abierta .hoja-puerta{transform:scaleX(.14)}
+.puerta-abierta .interior{opacity:1}
+.farola{opacity:0; transition:opacity 1.6s ease}
+.terminada .farola{opacity:1}
+
+/* la carta de la azotea */
+.carta{cursor:pointer; outline:none; opacity:0; pointer-events:none; transition:opacity 1.2s ease}
+.carta.visible{opacity:1; pointer-events:auto}
+.carta .sobre{transform-box:fill-box; transform-origin:center; animation:flotar 3s ease-in-out infinite}
+.carta .aura{transform-box:fill-box; transform-origin:center; animation:aura 2.4s ease-in-out infinite}
+@keyframes flotar{50%{transform:translateY(-3px)}}
+@keyframes aura{50%{transform:scale(1.25); opacity:.55}}
+.estrella{animation:titilar 3s ease-in-out infinite alternate}
+@keyframes titilar{from{opacity:.2}to{opacity:1}}
+
+#musica{
+  position:fixed; z-index:35; top:calc(12px + env(safe-area-inset-top)); left:12px; padding:8px 16px; border-radius:999px;
+  font-size:.8rem; background:rgba(10,35,66,.8); border:1px solid rgba(207,230,255,.4); display:none;
+}
+
+/* modo rápido: termina todas las animaciones al instante (botón "Saltar") */
+.rapido *{animation-duration:.01s !important; animation-delay:0s !important; transition-duration:.01s !important}
+
+/* ============ 5. LA CARTA ABIERTA ============ */
+#visor{
+  position:fixed; inset:0; z-index:30; display:grid; place-items:center; padding:18px;
+  background:rgba(4,14,30,.78); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .6s ease;
+}
+#visor.on{opacity:1; pointer-events:auto}
+.hoja{
+  position:relative; width:min(100%,520px); max-height:88dvh; overflow-y:auto; padding:26px 22px 20px; border-radius:3px;
+  color:#17304f; background-color:#f6f2e4;
+  background-image:linear-gradient(rgba(27,58,92,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(27,58,92,.07) 1px,transparent 1px);
+  background-size:20px 20px; outline:2px solid #1b3a5c; outline-offset:-10px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6); transform:translateY(40px) scale(.95); transition:transform .8s cubic-bezier(.2,.9,.3,1);
+  font:400 clamp(1.1rem,4vw,1.3rem)/1.7 'Architects Daughter',cursive;
+}
+#visor.on .hoja{transform:none}
+.hoja .para{font-size:1.25em; margin:8px 0 14px; color:#0f2a4a}
+.hoja p{margin-bottom:.85em; min-height:1.7em}
+.escribiendo::after{content:"|"; margin-left:2px; animation:parpadeo .7s steps(2) infinite}
+@keyframes parpadeo{50%{opacity:0}}
+.rotulo{
+  margin:18px 0 0 auto; width:min(100%,290px); border:2px solid #1b3a5c; background:rgba(246,242,228,.9);
+  display:grid; grid-template-columns:1fr 1fr; font:400 .78rem/1.3 'Architects Daughter',cursive; text-transform:uppercase; letter-spacing:.04em;
+  opacity:0; transition:opacity 1s ease;
+}
+.rotulo.visible{opacity:1}
+.rotulo div{padding:5px 8px; border:1px solid #1b3a5c}
+.rotulo b{display:block; font-size:.9em; color:#4b6b92; font-weight:400}
+.rotulo .ancho{grid-column:1/-1; font-size:1.05rem; text-transform:none}
+.cerrar{display:block; margin:16px auto 4px; padding:9px 24px; border-radius:999px; background:#1b3a5c; color:#fff; font:500 .85rem 'Poppins',sans-serif; opacity:0; transition:opacity .8s}
+.cerrar.visible{opacity:1}
+@media (prefers-reduced-motion:reduce){.escribiendo::after{animation:none}}
+</style>
+</head>
+<body>
+
+<svg id="mundo" preserveAspectRatio="xMidYMid meet" aria-hidden="false">
+  <defs>
+    <linearGradient id="cielo" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="0" y2="700">
+      <stop offset="0" stop-color="#06142a"/><stop offset="1" stop-color="#14416f"/>
+    </linearGradient>
+    <linearGradient id="muro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56708f"/><stop offset="1" stop-color="#3b5170"/></linearGradient>
+    <radialGradient id="aura"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="calido"><stop offset="0" stop-color="#fff0c4"/><stop offset="1" stop-color="#f3b85a"/></radialGradient>
+    <pattern id="rejilla" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.06)" stroke-width=".6"/></pattern>
+    <pattern id="rejilla5" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="rgba(255,255,255,.1)" stroke-width=".8"/></pattern>
+    <pattern id="celosia" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="#f2b632" stroke-width="1" fill="none"/></pattern>
+  </defs>
+
+  <g id="fondo"></g>      <!-- cielo, estrellas, suelo (se llena con JS) -->
+  <g id="grua"></g>
+  <g id="edificio"></g>
+  <g id="plano"></g>
+  <g id="remate"></g>     <!-- azotea y carta -->
+</svg>
+
+<div id="inicio">
+  <h1 id="titulo"></h1>
+  <button id="empezar"></button>
+</div>
+<button id="saltar">Saltar</button>
+<button id="musica">♪ Silenciar</button>
+<div id="aviso">Toca la carta</div>
+
+<div id="visor" aria-hidden="true">
+  <div class="hoja" id="hoja"></div>
+</div>
+
+<script>
+/* ============ CONTENIDO (edita solo esta parte) ============ */
+const CONFIG = {
+  titulo: "Un proyecto para ti",
+  boton: "Presiona aquí",
+  carta: {
+    para: "Para la mejor arquitecta:",
+    parrafos: [
+      `Hoy quise construir algo para ti, aunque sea hecho de líneas y colores. No es un edificio de verdad, pero cada piso lleva algo de lo que pienso cuando me platicas cómo trabajas, cómo te esfuerzas y cómo le pones tanto corazón a todo lo que haces. Porque escucharte hablar de lo que te gusta me hace darme cuenta de lo mucho que amas tu carrera.`,
+      `El primer piso es tu esfuerzo. Todas esas noches sin dormir, las entregas a última hora, el estrés, las lágrimas que nadie vio, los días en los que sentías que ya no podías y aun así seguiste. Hoy todo eso valió la pena.`,
+      `El segundo es tu talento. Porque tú no solo dibujas planos, tú creas lugares donde la gente va a vivir recuerdos. Tienes un don para ver belleza donde otros solo ven líneas.`,
+      `El tercero es tu paciencia. Porque sé que no fue fácil, que hubo maestros difíciles, compañeros difíciles, momentos difíciles, y aun así nunca te rendiste, siempre encontraste la forma de salir adelante.`,
+      `El cuarto es tu corazón. Porque todo lo que haces lo haces con amor, con dedicación, con esa forma tan tuya de preocuparte por cada detalle para que todo salga perfecto. Eso es lo que te hace diferente.`,
+      `Y el quinto piso, el más alto, el que se ve desde lejos, es tu sueño. Ese sueño que hoy se vuelve realidad y que a partir de hoy vas a empezar a construir en grande, con tu nombre, con tu esfuerzo y con todo lo que eres.`,
+      `Hoy no pude acompañarte ni disfrutar de tu día como hubiera querido. De verdad me hubiera encantado estar ahí, verte sonreír, aplaudirte fuerte y abrazarte en ese momento tan importante. Me duele no haber estado ahí, pero créeme que en mi mente y en mi corazón estuve contigo todo el tiempo.`,
+      `Y es que sabes, toda esta aventura inició un 9 de agosto y agradezco haber mandado esa solicitud para jugar en equipo ese día. Quién iba a decir que ese jueguito, que empezó como algo tan simple, me iba a regalar a una persona tan especial, a alguien que se volvió tan importante para mí sin darme cuenta.`,
+      `Gracias por todo, por tu tiempo, por tus pláticas hasta tarde, por tu paciencia conmigo, por tus risas, por dejarme ser parte de tu vida y por dejarme acompañarte aunque sea un poquito en este camino.`,
+      `Hoy te gradúas y no sabes lo orgulloso que estoy de ti. Te juro que se me llena el pecho de orgullo al pensar en todo lo que lograste. Te lo mereces todo, absolutamente todo. Eres especial para mí y siempre voy a estar aquí celebrando cada logro tuyo, aunque sea desde lejos, aunque a veces no pueda estar físicamente.`,
+      `Te admiro mucho, admiro la mujer en la que te estás convirtiendo, fuerte, inteligente, talentosa y con un corazón enorme. Sé que esto es solo el inicio, que vienen cosas aún más grandes para ti y yo quiero seguir aquí viendo cómo cumples cada uno de tus sueños.`,
+      `Muchas felicidades, mi arquitecta favorita. Ahora sí, a construir todos tus sueños, que yo siempre voy a estar orgulloso de ti.`
+    ],
+    firma: "ATTE: Gabo",
+    proyecto: "Carta de cariño", escala: "1 : 1", plano: "01 / 01"
+  },
+  velocidad: 26,                // milisegundos por letra
+  /* Un mensaje por ventana, de abajo hacia arriba. Planta baja: 2 ventanas; pisos 1 al 5: 4 ventanas cada uno (de izquierda a derecha).
+     Cada piso habla de lo mismo que la carta: 1 esfuerzo, 2 talento, 3 paciencia, 4 corazón, 5 sueño. Mensajes cortos (unas 25 letras). */
+  ventanas: [
+    ["Bienvenida, arquitecta", "Esto es para ti"],
+    ["Noches sin dormir", "Entregas a última hora", "Lágrimas que nadie vio", "Todo valió la pena"],
+    ["No solo dibujas planos", "Creas lugares con recuerdos", "Tienes un don", "Ves belleza en las líneas"],
+    ["Maestros difíciles", "Compañeros difíciles", "Nunca te rendiste", "Siempre saliste adelante"],
+    ["Todo lo haces con amor", "Con mucha dedicación", "Cuidas cada detalle", "Eso te hace diferente"],
+    ["Tu sueño más alto", "Hoy se vuelve realidad", "Con tu nombre y esfuerzo", "A construir en grande"]
+  ],
+  tiempoMensaje: 2600,          // milisegundos que cada ventana queda encendida
+  musica: ""                    // para usar tu canción: sube el mp3 junto a esta página y escribe aquí su nombre, ej. "cancion.mp3"
+};
+
+/* ============ UTILIDADES ============ */
+const $ = (id) => document.getElementById(id);
+const azar = (a, b) => a + Math.random() * (b - a);
+const svg = $("mundo");
+let saltar = false;     // true = sin esperas (solo con el botón "Saltar")
+const dormir = (ms) => new Promise((r) => { const fin = performance.now() + ms;
+  (function c() { if (saltar || performance.now() >= fin) r(); else setTimeout(c, 40); })(); });
+
+/* Escribe una frase centrada dentro de una ventana, partida en líneas de hasta "max" letras */
+function msg(cx, cy, frase, max) {
+  if (!frase) return "";
+  const lineas = []; let linea = "";
+  frase.split(" ").forEach((p) => {
+    if (linea && (linea + " " + p).length > max) { lineas.push(linea); linea = p; } else linea = (linea + " " + p).trim();
+  });
+  lineas.push(linea);
+  const salto = 8.6, y0 = cy - (lineas.length - 1) * salto / 2 + 2.4;
+  const limpio = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<text class="msg" x="${cx}" y="${y0}">` + lineas.map((l, k) => `<tspan x="${cx}" dy="${k ? salto : 0}">${limpio(l)}</tspan>`).join("") + "</text>";
+}
+
+/* ============ EL EDIFICIO (se dibuja con código) ============
+   Medidas del "mundo": el edificio ocupa de x=60 a 340; el suelo está en y=700 y la azotea en y=100. */
+const X0 = 60, ANCHO = 280, ALTO = 100, PISOS = 6, SUELO = 700;
+
+function ventanasPiso(f, y) {
+  let h = "";
+  const vw = 46, hueco = (ANCHO - 4 * vw) / 5;
+  for (let i = 0; i < 4; i++) {
+    const x = X0 + hueco + i * (vw + hueco), enc = Math.random() < .68;
+    const color = ["#ffd98a", "#ffe6b0", "#ffc977"][Math.floor(Math.random() * 3)];
+    h += `<g class="ventana"><rect x="${x}" y="${y + 20}" width="${vw}" height="62" fill="#0e2a4a" stroke="#aecdf0" stroke-width=".9"/>
+      <rect class="luz${enc ? " enc" : ""}" style="--t:${(3.5 + f * .9 + azar(0, 1.3)).toFixed(2)};--c:${color}" x="${x + 2}" y="${y + 22}" width="${vw - 4}" height="58"/>
+      <path d="M${x + vw / 2} ${y + 22}v58M${x + 2} ${y + 50}h${vw - 4}" stroke="rgba(174,205,240,.55)" stroke-width=".9"/>
+      ${msg(x + vw / 2, y + 51, (CONFIG.ventanas[f] || [])[i], 10)}</g>`;
+  }
+  return h;
+}
+function plantaBaja(y) {
+  const vent = (x, i) => `<g class="ventana"><rect x="${x}" y="${y + 20}" width="64" height="54" fill="#0e2a4a" stroke="#aecdf0" stroke-width=".9"/>
+    <rect class="luz enc" style="--t:3.6;--c:#ffd98a" x="${x + 2}" y="${y + 22}" width="60" height="50"/>
+    <path d="M${x + 32} ${y + 22}v50" stroke="rgba(174,205,240,.55)" stroke-width=".9"/>
+    ${msg(x + 32, y + 47, (CONFIG.ventanas[0] || [])[i], 14)}</g>`;
+  return vent(82, 0) + vent(254, 1) + `
+    <polygon points="160,${y + 14} 240,${y + 14} 249,${y + 31} 151,${y + 31}" fill="#e0553d"/>
+    <path d="M176 ${y + 14}L173 ${y + 31}M192 ${y + 14}L191 ${y + 31}M208 ${y + 14}L209 ${y + 31}M224 ${y + 14}L227 ${y + 31}" stroke="#ffe1d8" stroke-width="2.2"/>
+    <rect x="170" y="${y + 29}" width="60" height="71" fill="none" stroke="#b9c7d8" stroke-width="3"/>
+    <rect class="interior" x="173" y="${y + 32}" width="54" height="68" fill="url(#calido)"/>
+    <g class="hoja-puerta"><rect x="173" y="${y + 32}" width="54" height="68" fill="#8b5a3c" stroke="#5e3b24"/>
+      <rect x="178" y="${y + 38}" width="19" height="26" fill="none" stroke="#a97650"/><rect x="203" y="${y + 38}" width="19" height="26" fill="none" stroke="#a97650"/>
+      <circle cx="218" cy="${y + 70}" r="2.2" fill="#f2c94c"/></g>
+    <rect x="164" y="${y + 100}" width="72" height="5" fill="#8da0b8"/>`;
+}
+function pisoHTML(f) {
+  const y = SUELO - (f + 1) * ALTO;
+  return `<g class="piso" style="--n:${f}">
+    <rect x="${X0}" y="${y}" width="${ANCHO}" height="${ALTO}" fill="url(#muro)"/>
+    <rect x="${X0}" y="${y}" width="7" height="${ALTO}" fill="#2c3d55"/><rect x="${X0 + ANCHO - 7}" y="${y}" width="7" height="${ALTO}" fill="#2c3d55"/>
+    ${f === 0 ? plantaBaja(y) : ventanasPiso(f, y)}
+    <rect x="${X0 - 8}" y="${y + ALTO - 7}" width="${ANCHO + 16}" height="7" fill="#b9c7d8"/></g>`;
+}
+
+/* Fondo: cielo, cuadrícula de plano, estrellas, luna, suelo, árbol y farolas */
+let estrellas = "";
+for (let i = 0; i < 70; i++) estrellas += `<circle class="estrella" cx="${azar(-420, 820).toFixed(0)}" cy="${azar(-560, 40).toFixed(0)}" r="${azar(.6, 1.5).toFixed(1)}" fill="#fff" style="animation-delay:${azar(0, 3).toFixed(1)}s"/>`;
+$("fondo").innerHTML = `
+  <rect x="-1500" y="-1500" width="3400" height="2200" fill="url(#cielo)"/>
+  <rect x="-1500" y="-1500" width="3400" height="2200" fill="url(#rejilla)"/>
+  <rect x="-1500" y="-1500" width="3400" height="2200" fill="url(#rejilla5)"/>
+  ${estrellas}
+  <circle cx="30" cy="-70" r="20" fill="#fff6d6"/><circle cx="30" cy="-70" r="46" fill="url(#aura)" opacity=".5"/>
+  <rect x="-1500" y="700" width="3400" height="900" fill="#071a30"/>
+  <rect x="-1500" y="700" width="3400" height="4" fill="#8da0b8"/>
+  <g class="suelo-det">
+    <rect x="20" y="676" width="6" height="26" fill="#3b2a20"/><circle cx="23" cy="664" r="24" fill="#0f4a46"/><circle cx="14" cy="672" r="14" fill="#14605a"/>
+    <ellipse cx="124" cy="700" rx="16" ry="9" fill="#0f4a46"/><ellipse cx="282" cy="700" rx="16" ry="9" fill="#0f4a46"/>
+    <g class="farola"><rect x="46" y="652" width="3" height="48" fill="#8da0b8"/><circle cx="47.5" cy="650" r="4" fill="#ffe6a8"/><circle cx="47.5" cy="650" r="26" fill="url(#aura)"/></g>
+  </g>`;
+
+$("grua").innerHTML = `<g class="grua">
+  <rect x="354" y="30" width="12" height="670" fill="url(#celosia)" stroke="#f2b632" stroke-width="1.2"/>
+  <g transform="translate(360 30)"><g>
+    <animateTransform attributeName="transform" type="rotate" values="-1.2 0 0;1.2 0 0;-1.2 0 0" dur="6s" repeatCount="indefinite"/>
+    <rect x="-124" y="-8" width="170" height="9" fill="url(#celosia)" stroke="#f2b632" stroke-width="1.2"/>
+    <rect x="32" y="-6" width="18" height="14" fill="#6d7a8c"/><rect x="-8" y="-1" width="16" height="14" fill="#f2b632"/>
+    <path d="M0 -22L-100 -8M0 -22L40 -8M0 -22V-8" stroke="#f2b632" fill="none"/>
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 120;0 0" dur="7s" repeatCount="indefinite"/>
+      <line x1="-98" y1="1" x2="-98" y2="60" stroke="#cfd8e3"/><rect x="-102" y="60" width="8" height="8" fill="#f2b632"/><rect x="-120" y="68" width="44" height="6" fill="#8da0b8"/></g>
+  </g></g></g>`;
+
+$("edificio").innerHTML = Array.from({ length: PISOS }, (_, f) => pisoHTML(f)).join("");
+
+/* Plano azul: líneas que se dibujan solas (pathLength=1 permite animarlas todas igual) */
+const linea = (d, p = 0) => `<path d="${d}" pathLength="1" style="--p:${p}"/>`;
+let plano = linea(`M${X0} ${SUELO}V${SUELO - PISOS * ALTO}H${X0 + ANCHO}V${SUELO}`) + linea(`M-200 ${SUELO}H600`, 1);
+for (let f = 1; f <= PISOS; f++) plano += linea(`M${X0 - 8} ${SUELO - f * ALTO}H${X0 + ANCHO + 8}`, f);
+for (let f = 1; f < PISOS; f++) for (let i = 0; i < 4; i++) { const x = X0 + 19.2 + i * 65.2, y = SUELO - (f + 1) * ALTO + 20;
+  plano += linea(`M${x} ${y}h46v62h-46z`, 4 + f); }
+plano += linea(`M170 ${SUELO - 71}h60v71`, 9) + linea("M36 100V700M30 100h12M30 700h12", 2) + linea("M60 730H340M60 724v12M340 724v12", 3);
+$("plano").innerHTML = `<g class="plano">${plano}
+  <text x="32" y="400" transform="rotate(-90 32 400)" text-anchor="middle">+18.00 m</text><text x="200" y="748" text-anchor="middle">14.00 m</text></g>`;
+
+/* Azotea con mesa, lámparas y la carta */
+$("remate").innerHTML = `
+  <g class="techo">
+    <rect x="52" y="93" width="296" height="7" fill="#b9c7d8"/>
+    <rect x="56" y="84" width="58" height="16" fill="#9fb0c4"/><rect x="286" y="84" width="58" height="16" fill="#9fb0c4"/>
+    <ellipse cx="82" cy="78" rx="12" ry="9" fill="#14605a"/><ellipse cx="318" cy="78" rx="12" ry="9" fill="#14605a"/>
+    <rect x="164" y="66" width="72" height="5" fill="#8b5a3c"/><rect x="172" y="71" width="4" height="29" fill="#6e4630"/><rect x="224" y="71" width="4" height="29" fill="#6e4630"/>
+    <g><rect x="130" y="62" width="2.6" height="38" fill="#8da0b8"/><circle cx="131.3" cy="60" r="4" fill="#ffe6a8"/><circle cx="131.3" cy="60" r="20" fill="url(#aura)"/></g>
+    <g><rect x="268" y="62" width="2.6" height="38" fill="#8da0b8"/><circle cx="269.3" cy="60" r="4" fill="#ffe6a8"/><circle cx="269.3" cy="60" r="20" fill="url(#aura)"/></g>
+  </g>
+  <g class="carta" id="carta" tabindex="0" role="button" aria-label="Abrir la carta">
+    <ellipse class="aura" cx="200" cy="50" rx="52" ry="34" fill="url(#aura)"/>
+    <g class="sobre">
+      <rect x="177" y="34" width="46" height="32" rx="2" fill="#f7f0dc" stroke="#c8b98a"/>
+      <path d="M177 36L200 53L223 36M177 65L195 50M223 65L205 50" fill="none" stroke="#c8b98a"/>
+      <circle cx="200" cy="53" r="5" fill="#c0392b"/>
+    </g>
+    <circle class="estrella" cx="166" cy="36" r="1.6" fill="#fff"/><circle class="estrella" cx="236" cy="30" r="1.4" fill="#fff" style="animation-delay:1s"/><circle class="estrella" cx="214" cy="18" r="1.2" fill="#fff" style="animation-delay:2s"/>
+    <rect x="150" y="14" width="100" height="56" fill="transparent"/>
+  </g>`;
+
+/* ============ CÁMARA ============
+   Se mueve cambiando el viewBox del <svg>: x, y es el punto del mundo al centro de la pantalla y z es el acercamiento. */
+const cam = { x: 200, y: 410, z: 1 };
+function aplicar() {
+  const asp = innerWidth / innerHeight, w = Math.max(430, 860 * asp) / cam.z, h = w / asp;
+  svg.setAttribute("viewBox", `${cam.x - w / 2} ${cam.y - h / 2} ${w} ${h}`);
+}
+addEventListener("resize", aplicar); aplicar();
+
+/* Acercamiento para leer los pisos: que se vean las 4 ventanas completas, en celular y en pantalla ancha */
+const zPiso = () => Math.min(2.6, Math.max(430, 860 * innerWidth / innerHeight) / 262);
+const suave = (p) => -(Math.cos(Math.PI * p) - 1) / 2;
+const lineal = (p) => p;
+let turno = 0;
+function mover(destino, dur, ease = suave) {
+  const id = ++turno, ini = { ...cam };
+  return new Promise((fin) => {
+    const t0 = performance.now();
+    (function paso(t) {
+      if (id !== turno) return fin();                            // otro movimiento tomó el control
+      const p = saltar ? 1 : Math.min(1, (t - t0) / dur), e = ease(p);
+      for (const k of ["x", "y", "z"]) if (destino[k] !== undefined) cam[k] = ini[k] + (destino[k] - ini[k]) * e;
+      aplicar();
+      p < 1 ? requestAnimationFrame(paso) : fin();
+    })(t0);
+  });
+}
+
+/* ============ SECUENCIA ============ */
+const piso = (f) => document.querySelectorAll("#edificio .piso")[f];
+/* Enciende las ventanas de un piso de una en una: se prende, muestra su mensaje, se apaga y sigue la siguiente */
+async function recorrer(f) {
+  for (const v of piso(f).querySelectorAll(".ventana")) {
+    v.classList.add("on"); await dormir(CONFIG.tiempoMensaje);
+    v.classList.remove("on"); await dormir(380);
+  }
+}
+let estado = "inicio";
+async function empezar() {
+  if (estado !== "inicio") return;
+  estado = "animando";
+  $("inicio").classList.add("off"); $("saltar").classList.add("visible");
+  if (saltar) svg.classList.add("rapido");
+  svg.classList.add("construyendo");
+  mover({ z: 1.06 }, 10000, lineal);                            // mientras se construye, la cámara se acerca despacio
+  await dormir(10400);                                          // construcción completa
+  svg.classList.add("terminada");                               // la grúa se retira y se encienden las farolas
+  await dormir(1200);
+  await mover({ x: 200, y: 640, z: Math.min(2.15, zPiso()) }, 3400);               // acercarse a la puerta
+  svg.classList.add("puerta-abierta");
+  await dormir(1200);
+  await recorrer(0);                                            // ventanas de la planta baja, una por una
+  for (let f = 1; f < PISOS; f++) {                             // subir piso por piso
+    await mover({ x: 200, y: SUELO - f * ALTO - 50, z: zPiso() }, 1700);
+    await recorrer(f);
+  }
+  await mover({ x: 200, y: 92, z: 2.5 }, 2800);                 // última subida hasta la azotea
+  await mover({ x: 200, y: 56, z: 3.4 }, 2200);                 // acercarse a la carta
+  $("saltar").classList.remove("visible");
+  $("carta").classList.add("visible"); $("aviso").classList.add("visible");
+  estado = "lista";
+}
+$("saltar").addEventListener("click", () => { saltar = true; svg.classList.add("rapido"); });
+$("empezar").addEventListener("click", empezar);
+
+/* ============ MÚSICA DE FONDO ============
+   Melodía suave original generada por el navegador (o tu mp3 si lo pones en CONFIG.musica). */
+let audio = null, pista = null, ctx = null, salida = null, sonando = true;
+function melodia() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || ctx) return;
+  ctx = new AC(); ctx.resume();
+  salida = ctx.createGain(); salida.gain.value = .5; salida.connect(ctx.destination);
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const nota = (m, t, dur, vol) => {
+    for (const [mult, v] of [[1, vol], [2, vol * .2]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = hz(m) * mult;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + .02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(salida); o.start(t); o.stop(t + dur + .05);
+    }
+  };
+  const acordes = [[48,60,64,67],[43,59,62,67],[45,60,64,69],[41,60,65,69],[48,64,67,72],[40,59,64,67],[41,60,65,69],[43,59,62,67]];
+  const canto = [[76,79],[74,71],[72,76],[77,72],[79,84],[83,79],[81,77],[74,0]];
+  let compas = 0, cuando = ctx.currentTime + .1;
+  const programar = () => {
+    while (cuando < ctx.currentTime + 1) {
+      const [bajo, a, b, c] = acordes[compas % 8], paso = .42;
+      nota(bajo, cuando, 3.2, .16);
+      [a, b, c, b, a + 12, c, b, c].forEach((m, k) => nota(m, cuando + k * paso, 1.4, .07));
+      canto[compas % 8].forEach((m, k) => { if (m) nota(m, cuando + k * paso * 4, 2.4, .11); });
+      cuando += paso * 8; compas++;
+    }
+  };
+  programar(); setInterval(programar, 250);
+}
+function iniciarMusica() {
+  $("musica").style.display = "block";
+  if (!CONFIG.musica) return melodia();
+  pista = new Audio(CONFIG.musica); pista.loop = true; pista.volume = .6;
+  pista.play().catch(() => { pista = null; melodia(); });
+}
+function sonar(si) {
+  if (pista) si ? pista.play() : pista.pause();
+  if (ctx) si ? ctx.resume() : ctx.suspend();
+}
+$("musica").addEventListener("click", () => {
+  sonando = !sonando; sonar(sonando);
+  $("musica").textContent = sonando ? "♪ Silenciar" : "♪ Poner música";
+});
+document.addEventListener("visibilitychange", () => sonar(!document.hidden && sonando));
+$("empezar").addEventListener("click", iniciarMusica, { once: true });
+
+/* ============ LA CARTA ============ */
+let escribiendo = false, mostrarTodo = false, siguiendo = true;
+$("hoja").addEventListener("scroll", () => { const e = $("hoja"); siguiendo = e.scrollHeight - e.scrollTop - e.clientHeight < 60; });
+const seguir = () => { if (siguiendo) $("hoja").scrollTop = $("hoja").scrollHeight; };
+async function abrirCarta() {
+  if (estado !== "lista") return;
+  estado = "leyendo"; $("aviso").classList.remove("visible");
+  const c = CONFIG.carta, hoja = $("hoja");
+  hoja.innerHTML = ""; siguiendo = true;
+  $("visor").classList.add("on"); $("visor").setAttribute("aria-hidden", "false");
+  mostrarTodo = saltar; escribiendo = true;
+  const bloques = [{ clase: "para", texto: c.para }, ...c.parrafos.map((t) => ({ clase: "", texto: t })), { clase: "firma", texto: c.firma }];
+  await new Promise((r) => setTimeout(r, saltar ? 0 : 700));
+  for (const { clase, texto } of bloques) {
+    const p = document.createElement("p"); p.className = clase; hoja.append(p); p.classList.add("escribiendo");
+    for (const letra of texto) {
+      if (estado !== "leyendo") return;                          // se cerró a la mitad
+      if (mostrarTodo) { p.textContent = texto; break; }
+      p.textContent += letra; seguir();
+      await new Promise((r) => setTimeout(r, /[.,;:!?]/.test(letra) ? CONFIG.velocidad * 7 : CONFIG.velocidad));
+    }
+    p.classList.remove("escribiendo"); seguir();
+    if (!mostrarTodo) await new Promise((r) => setTimeout(r, 350));
+  }
+  escribiendo = false;
+  const rotulo = document.createElement("div"); rotulo.className = "rotulo";           // cuadro de rotulación, como en un plano
+  const fecha = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+  rotulo.innerHTML = `<div class="ancho"><b>Proyecto</b>${c.proyecto}</div><div><b>Escala</b>${c.escala}</div><div><b>Plano</b>${c.plano}</div>
+    <div class="ancho"><b>Fecha</b>${fecha}</div>`;
+  const cerrar = document.createElement("button"); cerrar.className = "cerrar"; cerrar.textContent = "Cerrar";
+  cerrar.addEventListener("click", cerrarCarta);
+  hoja.append(rotulo, cerrar);
+  requestAnimationFrame(() => { rotulo.classList.add("visible"); cerrar.classList.add("visible"); });
+  seguir();
+}
+function cerrarCarta() {
+  estado = "lista"; $("visor").classList.remove("on"); $("visor").setAttribute("aria-hidden", "true"); $("aviso").classList.add("visible");
+}
+$("carta").addEventListener("click", abrirCarta);
+$("carta").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") abrirCarta(); });
+$("hoja").addEventListener("click", () => { if (escribiendo) mostrarTodo = true; });     // tocar la hoja = mostrar todo el texto
+$("visor").addEventListener("click", (e) => { if (e.target === $("visor") && !escribiendo) cerrarCarta(); });
+
+$("titulo").textContent = CONFIG.titulo; $("empezar").textContent = CONFIG.boton;
+</script>
+</body>
+</html>
